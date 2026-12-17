@@ -4664,6 +4664,22 @@ func (s *server) handleGeneration(w http.ResponseWriter, r *http.Request, payloa
 		if failure != nil {
 			detail = eventErrorDetail(failure)
 			status = eventErrorStatus(failure, detail)
+			// Some gateways deliver an overload as a 200 SSE error without
+			// a numeric status. Only classify explicit availability failures.
+			if status == 0 {
+				code, _ := detail["code"].(string)
+				message, _ := detail["message"].(string)
+				switch strings.ToLower(code) {
+				case "upstream_unavailable", "service_unavailable", "server_overloaded", "overloaded_error":
+					status = http.StatusServiceUnavailable
+				case "rate_limit_exceeded", "rate_limit_error":
+					status = http.StatusTooManyRequests
+				default:
+					if strings.Contains(strings.ToLower(message), "upstream unavailable") || strings.Contains(strings.ToLower(message), "upstream service unavailable") {
+						status = http.StatusServiceUnavailable
+					}
+				}
+			}
 			explicitStatus := status != 0
 			if !explicitStatus {
 				status = http.StatusBadGateway

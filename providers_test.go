@@ -258,7 +258,7 @@ func TestProviderConcurrentReload(t *testing.T) {
 }
 
 func TestProviderEarlyFailure(t *testing.T) {
-	for _, mode := range []string{"network", "502", "early", "content", "malformed", "cancelled"} {
+	for _, mode := range []string{"network", "502", "early", "unavailable", "content", "malformed", "cancelled"} {
 		t.Run(mode, func(t *testing.T) {
 			cfg := defaultConfig()
 			cfg.Providers = []providerConfig{tProviderConfig("a", "https://one.invalid", "responses", false, "m"), tProviderConfig("b", "https://two.invalid", "responses", false, "m")}
@@ -272,6 +272,8 @@ func TestProviderEarlyFailure(t *testing.T) {
 						return nil, errors.New("connection lost")
 					case "502":
 						status = 502
+					case "unavailable":
+						body = "data: {\"type\":\"error\",\"error\":{\"code\":\"upstream_unavailable\",\"message\":\"upstream unavailable\"}}\n\n"
 					case "early", "content":
 						body = "data: {\"type\":\"error\",\"status\":503}\n\n"
 						if mode == "content" {
@@ -286,7 +288,7 @@ func TestProviderEarlyFailure(t *testing.T) {
 				return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(body))}, nil
 			})
 			res := tKeyPoolRequest(s, apiResponses, "m", false)
-			wantRetry := mode == "network" || mode == "502" || mode == "early"
+			wantRetry := mode == "network" || mode == "502" || mode == "early" || mode == "unavailable"
 			if (n.Load() == 2) != wantRetry || (res.Code == 200) != wantRetry {
 				t.Fatalf("unexpected replay: calls=%d status=%d", n.Load(), res.Code)
 			}
@@ -300,7 +302,7 @@ func TestProviderRetryConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := cfg.Providers[0]
-	if p.MaxConcurrent != 5 || p.MaxConcurrentTotal != 10 || !providerShouldRetry(p.RetryStatuses, 504, "") || providerShouldRetry(p.RetryStatuses, 429, "") || providerShouldRetry(nil, 403, "denied") {
+	if p.MaxConcurrent != 5 || p.MaxConcurrentTotal != 10 || !providerShouldRetry(p.RetryStatuses, 504, "") || providerShouldRetry(p.RetryStatuses, 429, "") || providerShouldRetry(nil, 403, "denied") || !providerShouldRetry(nil, 403, `{"code":"client_not_allowed"}`) {
 		t.Fatal("incorrect defaults or retry_statuses ignored")
 	}
 }

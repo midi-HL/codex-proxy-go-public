@@ -369,7 +369,10 @@ func providerShouldRetry(statuses []int, status int, body string) bool {
 	}
 	switch status {
 	case http.StatusForbidden:
-		return false
+		// Do not retry access barriers or change client identity. A site
+		// that explicitly excludes this client/model is not a candidate.
+		msg := strings.ToLower(body)
+		return strings.Contains(msg, "client_not_allowed") || strings.Contains(msg, "model_not_allowed")
 	case http.StatusBadRequest, http.StatusNotFound:
 		return providerModelUnavailable(body) || httpStatusLooksKeyFailure(status, body)
 	case 408, 500, 502, 503, 504:
