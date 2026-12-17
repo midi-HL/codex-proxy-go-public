@@ -1,0 +1,72 @@
+# 复制为 config.yaml 后设置入站鉴权，再开放监听地址。
+listen_host: 127.0.0.1
+listen_port: 8080
+fallback_enabled: false
+balance_by_site: true
+max_concurrent_total: 10
+key_cooldown_seconds: 60
+forced_model: gpt-6.1-sol
+models:
+  - id: gpt-6.3-astra
+    name: GPT-6.3 Astra（无限制）
+    group: Astra
+  - id: gpt-6.3-astra-xhigh
+    name: GPT-6.3 Astra xhigh（无限制）
+    group: Astra
+    upstream_model: gpt-6.3-astra
+    reasoning_effort: xhigh
+  - id: gpt-6.3-astra-routed
+    name: GPT-6.3 Astra（可能路由）
+    group: Astra
+    upstream_model: gpt-6.3-astra
+  - id: gpt-6.1-sol
+    name: GPT-6.1 Sol（无限制）
+    group: Sol
+  - id: gpt-6-astra
+    name: GPT-6 Astra（无限制）
+    group: Astra
+  - id: gpt-6.2-astra
+    name: GPT-6.2 Astra（无限制）
+    group: Astra
+providers:
+  - name: 12zx
+    upstream: https://api.12zx.net/v1
+    key_json_file: config/key-12zx.json
+    models: gpt-6.3-astra, gpt-6.3-astra-xhigh, gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra
+    priority: 0
+    header_timeout_seconds: 35
+    turn_limit: false
+  - name: openminds
+    upstream: https://openminds.one/v1
+    key_json_file: config/key-openminds.json
+    models: gpt-6.3-astra, gpt-6.3-astra-xhigh, gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra
+    priority: 0
+    header_timeout_seconds: 35
+    turn_limit: false
+  - name: keyruo
+    upstream: https://api.keyruo.com/v1
+    key_json_file: config/key-keyruo.json
+    models: gpt-6.3-astra, gpt-6.3-astra-xhigh, gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra
+    max_concurrent: 5
+    max_concurrent_total: 10
+    priority: 0
+    header_timeout_seconds: 35
+    turn_limit: false
+  - name: chatflowsai
+    upstream: https://ai.chatflowsai.com/v1
+    key_json_file: config/key-chatflowsai.json
+    models: gpt-6.3-astra, gpt-6.3-astra-xhigh, gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra
+    priority: 10
+    max_concurrent_total: 1
+    site_cooldown_seconds: 60
+    header_timeout_seconds: 35
+    turn_limit: false
+  - name: omniai
+    upstream: https://sub.omniai.cc/v1
+    key_json_file: config/key-omniai.json
+    models: gpt-6.3-astra, gpt-6.3-astra-xhigh, gpt-6.3-astra-routed, gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra
+    priority: 100
+    max_concurrent_total: 1
+    site_cooldown_seconds: 60
+    header_timeout_seconds: 35
+    turn_limit: false

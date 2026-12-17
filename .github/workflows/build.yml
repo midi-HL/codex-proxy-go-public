@@ -1,0 +1,61 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.5'
+      - run: go vet . && go test -race .
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.5'
+      - name: Build all targets and checksums
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir dist
+          for target in linux-arm64 linux-amd64 linux-386 linux-arm windows-amd64 windows-386 windows-arm64; do
+            export GOOS=${target%-*} GOARCH=${target#*-}
+            ext=""
+            if [ "$GOOS" = windows ]; then ext=".exe"; fi
+            go build -trimpath -buildvcs=false -ldflags="-s -w" -o "dist/codex-proxy-go-$target$ext" .
+          done
+          cd dist
+          sha256sum codex-proxy-go-* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries
+          path: dist/
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: binaries
+          path: dist/
+      - name: Publish tagged build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
